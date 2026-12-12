@@ -19,7 +19,7 @@ import com.wangzan101.mika.cap.phone.display.FrameMath
  * 时钟、等待、取帧都由调用方注入,便于在 JVM 上测。
  */
 internal object ChangeWait {
-    const val POLL_MS = 90L
+    const val POLL_MS = 100L
     const val QUIET_MS = 240L
     const val SETTLED_QUIET_MS = 120L
     const val PROBE_MS = 550L
