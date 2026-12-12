@@ -886,6 +886,7 @@ class MikaApp : Application(), WebOwner, SandboxOwner, TaskEnvironment.Owner, Ph
         if (!quit) t.step("runtime preparer") { RuntimePreparer.ensure(this) }
         // 导入的技能的文件跟打包的脚本一起同步进沙箱
         SkillsSync.imported = { memory.skills().importedFiles() }
+        com.wangzan101.mika.studio.DeepshSkillSeeder.initOnAppCreate(this, scope)
         // 沙箱就绪(启动时已就绪,或刚装好)就把技能目录核对一次:App 更新带来的脚本马上能用
         scope.launch {
             SandboxState.get(this@MikaApp).status.first { it is SandboxStatus.Ready }

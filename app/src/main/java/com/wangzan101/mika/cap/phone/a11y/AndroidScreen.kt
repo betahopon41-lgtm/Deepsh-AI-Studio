@@ -707,10 +707,10 @@ class AndroidScreen(
             "Call hand_to_user so the user can type in this field."
         val IN_USE_BY_OTHER = ActionResult.Failed(APP_IN_USE_BY_OTHER_TASK)
 
-        const val QUIET_MS = 500L
+        const val QUIET_MS = 260L
 
         /** 判点击处的小变化时两次取样隔这么久:光标闪烁的半周期约 500 毫秒,这样两次多半落在相反的相位上。 */
-        const val SPOT_SETTLE_MS = 450L
+        const val SPOT_SETTLE_MS = 250L
 
         /** 停留里轻轻滚的那块可滚动内容至少占屏幕这么大。 */
         const val IDLE_MIN_AREA = 0.5
@@ -720,16 +720,16 @@ class AndroidScreen(
 
         /** 停留里轻轻滚一下的时长:够慢,当慢拖,停稳再抬手。 */
         const val IDLE_SCROLL_MS = 900L
-        const val CHECK_CAP_MS = 1_500L
-        const val SECOND_LOOK_QUIET_MS = 300L
-        const val SECOND_LOOK_CAP_MS = 800L
-        const val SETTLE_CAP_MS = 2_000L
-        const val READBACK_QUIET_MS = 200L
-        const val READBACK_CAP_MS = 800L
+        const val CHECK_CAP_MS = 950L
+        const val SECOND_LOOK_QUIET_MS = 160L
+        const val SECOND_LOOK_CAP_MS = 450L
+        const val SETTLE_CAP_MS = 1_200L
+        const val READBACK_QUIET_MS = 120L
+        const val READBACK_CAP_MS = 500L
         const val LAUNCH_WAIT_MS = 5_000L
         const val IN_USE_RETRY_MS = 3_000L
-        const val IN_USE_POLL_MS = 500L
-        const val POLL_MS = 100L
+        const val IN_USE_POLL_MS = 300L
+        const val POLL_MS = 60L
         /** 设闹钟后等系统的下一个闹钟变,最多这么久、这么久看一次。 */
         const val ALARM_WAIT_MS = 3_000L
         const val ALARM_POLL_MS = 150L

@@ -26,10 +26,10 @@ class GesturePacing(private val random: Random?, val limits: Limits = Limits()) 
      * (和以前匀速滑动的松手速度相当,滚动的远近不变)。
      */
     data class Limits(
-        val approachMs: LongRange = 30L..120L,
-        val pressMs: LongRange = 50L..120L,
-        val doublePressMs: LongRange = 40L..90L,
-        val doubleGapMs: LongRange = 80L..140L,
+        val approachMs: LongRange = 15L..45L,
+        val pressMs: LongRange = 30L..65L,
+        val doublePressMs: LongRange = 25L..55L,
+        val doubleGapMs: LongRange = 55L..105L,
         val jitterFraction: Double = 0.2,
         val maxJitterPx: Int = 12,
         val minJitterSpanPx: Int = 24,

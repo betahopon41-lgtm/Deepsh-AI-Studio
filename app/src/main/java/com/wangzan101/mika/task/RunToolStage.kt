@@ -257,7 +257,9 @@ internal suspend fun TaskRun.assembleTools(a: RunAssembly, m: RunModels, ph: Run
         selfOperate = selfPort?.takeIf { FeatureFlags.get(service).selfOperate() },
         pluginTools = pluginTools, pluginScriptRunner = pluginRunner,
         pluginArgsDir = java.io.File(service.cacheDir, "plugin-args"),
-        miniapps = miniApps)
+        miniapps = miniApps,
+        hostTools = com.wangzan101.mika.studio.DeepshHostTools.create(service, SandboxDirs(service).workspace(workspaceKey)),
+        hostToolsNote = com.wangzan101.mika.studio.DeepshHostTools.PROMPT_NOTE)
     dispatcher = tools
     tools.manualControl = manualControl
     manualTargetNow = target@{

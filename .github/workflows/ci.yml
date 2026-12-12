@@ -94,6 +94,14 @@ jobs:
       # 单测、调试包、设备测试编译（不执行）和 Lint，命令见 tools/check.sh。
       - name: Unit tests, debug build, device test compilation and lint
         run: tools/check.sh app
+      - name: Upload Deepsh AI Studio Debug APK
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: DeepshAIStudio-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          retention-days: 7
+          if-no-files-found: error
       - name: Upload test reports
         if: failure()
         uses: actions/upload-artifact@v7

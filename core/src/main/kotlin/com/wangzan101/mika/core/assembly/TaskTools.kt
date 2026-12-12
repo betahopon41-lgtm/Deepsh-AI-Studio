@@ -203,6 +203,9 @@ fun toolDispatcher(
     miniapps: com.wangzan101.mika.core.miniapp.MiniAppPort? = null,
     /** 下载别人分享的技能;给了才提供 skill_import。 */
     skillFetch: com.wangzan101.mika.core.learn.skills.SkillFetch? = null,
+    /** Host app native tools and prompt note; empty in JVM core tests. */
+    hostTools: List<com.wangzan101.mika.core.tool.HostTool> = emptyList(),
+    hostToolsNote: String = "",
 ): ToolDispatcher {
     val attendedUi = runSpec.provenance.origin == RunOrigin.Ui && runSpec.provenance.attendance != Attendance.Unattended
     val helper = deviceFiles?.takeIf { attendedUi && (runSpec.capabilities == null || DEVICE_FILES in runSpec.capabilities) }
@@ -291,6 +294,11 @@ fun toolDispatcher(
         object : CapabilityProvider {
             override val id = "plugin"
             override fun open(spec: RunSpec) = PluginCapability(pluginTools.map { PluginScriptTool(it, runner, pluginArgsDir) })
+        }
+    }, hostTools.takeIf { it.isNotEmpty() }?.let { list ->
+        object : CapabilityProvider {
+            override val id = "deepsh_studio"
+            override fun open(spec: RunSpec) = com.wangzan101.mika.core.tool.HostToolsCapability(list, hostToolsNote)
         }
     }) + mcpServers.map(::McpClientProvider)
     return RunAssembler(providers).assemble(runSpec, config, stableRefs, FORMER_PREFIX, RENAMED, RETIRED, MOVED)

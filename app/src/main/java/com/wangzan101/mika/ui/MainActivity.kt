@@ -219,26 +219,36 @@ class MainActivity : ComponentActivity() {
             MikaTheme(dark = dark, reduceMotion = animationsOff(this)) {
                 // 在输入框外面点一下或拖动就收起键盘,全 App 统一
                 KeyboardDismissArea(Modifier.fillMaxSize()) {
-                    MikaRoot(
-                        store, monitor, ::perform, requestedConversation, { requestedConversation = null },
-                        requestedCalls, requestedCallHistoryId, { requestedCalls = false; requestedCallHistoryId = null },
-                        voiceCallSignal,
-                        requestedSharedDraft,
-                        onSharedDraftOpened = { accepted, draft ->
-                            requestedSharedDraft = null
-                            shareHandled = true
-                            // 处理完后换掉 intent,避免后续旋转屏幕再次把这次分享当成新分享或重复弹失败提示。
-                            setIntent(Intent(this@MainActivity, MainActivity::class.java))
-                            if (!accepted) {
-                                (application as MikaApp).sharedDrafts.discard(draft.attachments)
-                                Toast.makeText(this@MainActivity, R.string.share_draft_failed, Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                        openTeach = openTeach,
-                        onTeachOpened = { openTeach = false },
-                        requestedCallStandby = requestedCallStandby,
-                        onCallStandbyOpened = { requestedCallStandby = false },
-                    )
+                    var studioLocked by rememberSaveable {
+                        mutableStateOf(com.wangzan101.mika.studio.DeepshStudioPrefs.hasPin(this@MainActivity))
+                    }
+                    Box(Modifier.fillMaxSize()) {
+                        MikaRoot(
+                            store, monitor, ::perform, requestedConversation, { requestedConversation = null },
+                            requestedCalls, requestedCallHistoryId, { requestedCalls = false; requestedCallHistoryId = null },
+                            voiceCallSignal,
+                            requestedSharedDraft,
+                            onSharedDraftOpened = { accepted, draft ->
+                                requestedSharedDraft = null
+                                shareHandled = true
+                                // 处理完后换掉 intent,避免后续旋转屏幕再次把这次分享当成新分享或重复弹失败提示。
+                                setIntent(Intent(this@MainActivity, MainActivity::class.java))
+                                if (!accepted) {
+                                    (application as MikaApp).sharedDrafts.discard(draft.attachments)
+                                    Toast.makeText(this@MainActivity, R.string.share_draft_failed, Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            openTeach = openTeach,
+                            onTeachOpened = { openTeach = false },
+                            requestedCallStandby = requestedCallStandby,
+                            onCallStandbyOpened = { requestedCallStandby = false },
+                        )
+                        if (studioLocked) {
+                            com.wangzan101.mika.settings.ui.AppLockGate(
+                                onUnlocked = { studioLocked = false },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -759,7 +769,7 @@ private fun MikaRoot(
     // 各页离开组合树时保留列表位置和输入内容:还在返回栈里的页按返回原样恢复,出栈的页丢掉、下次进来从头开始;
     // 对话页和个人助理是来回切的根页面,一直留着
     val screenStates = rememberPageStates(keep = { it == Route.Chat.name || it == Route.Personal.name })
-    val sidebarPage = nav.current in setOf(Route.Chat, Route.Personal, Route.Plans, Route.Memory, Route.Browser)
+    val sidebarPage = nav.current in setOf(Route.Chat, Route.Personal, Route.Plans, Route.Memory, Route.Browser, Route.Studio)
     // 通话页不在最上面时,顶上一条「通话中 · 回到通话」;下面的页面从它下面开始
     val liveCall = voiceCall.liveCall()
     val callBar = liveCall != null && nav.current != Route.VoiceCall
@@ -965,6 +975,19 @@ private fun MikaRoot(
         Route.UpdateMirrors -> com.wangzan101.mika.ui.components.PlainListTheme { UpdateMirrorsScreen(app.updateMirrors, onBack = back) }
         Route.License -> com.wangzan101.mika.ui.components.PlainListTheme { LicensesScreen(onBack = back) }
         Route.Browser -> com.wangzan101.mika.ui.components.PlainListTheme { BrowserScreen(remember { UserBrowser.of(context) }, onBack = { browserReturn = false; back() }, returnOnClose = browserReturn) }
+        Route.Studio -> com.wangzan101.mika.ui.components.PlainListTheme {
+            com.wangzan101.mika.studio.ui.StudioScreen(
+                onBack = back,
+                onOpenFlowBrowser = {
+                    browserReturn = true
+                    openSelfUrl(com.wangzan101.mika.studio.DeepshStudioPrefs.GOOGLE_FLOW_URL, newTab = true)
+                },
+                onPrefillChat = { prompt ->
+                    app.chat.openSharedDraft(SharedDraft("", prompt), inCurrentConversation = false)
+                    nav.reset()
+                },
+            )
+        }
         Route.Files -> com.wangzan101.mika.ui.components.PlainListTheme { FileLibraryScreen(app.chat, filesConversation, filesFromDrawer, onBack = back, onAdded = { id ->
             app.chat.openConversation(id)
             val opened = app.chat.ui.value.conversationId == id
@@ -1099,6 +1122,7 @@ private fun MikaRoot(
                 onPlans = { openFromSidebar(Route.Plans) },
                 onMemory = { openFromSidebar(Route.Memory) },
                 onBrowser = { openFromSidebar(Route.Browser) },
+                onStudio = { openFromSidebar(Route.Studio) },
                 onTeach = { app.teach.prefill(""); openFromSidebar(Route.Teach) },
                 onCalls = { openFromSidebar(Route.Calls) },
                 frames = if (nav.current == Route.Chat) app.taskState.frames else null,

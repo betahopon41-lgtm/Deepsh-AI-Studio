@@ -1,0 +1,14 @@
+Master Prompt for 3D Construction Video
+
+Create a viral-quality vertical 3D animation as ONE self-contained HTML file about this subject:
+SUBJECT: How the Eiffel Tower Was Built
+Style: the popular 3D explainer Shorts - a clean low-poly scene in soft white/grey with one strong accent colour, soft shadows, a cinematic slowly orbiting camera, the subject assembling or working step by step with short white labels that point to its parts. Add a title at the top and a short caption for every step.
+Facts to show: pick the 5 or 6 most important true facts about the subject (years, sizes, numbers, names) and show them in the labels and in a stats strip at the end.
+
+
+Technical contract (must follow exactly):
+- Use three.js 0.160.0 via an importmap: "three": "https://cdnjs.cloudflare.com/ajax/libs/three.js/0.160.0/three.module.min.js". No other external files, images or fonts.
+- Canvas 1080x1920 (portrait).
+- Do NOT animate with requestAnimationFrame. Instead define window.DURATION = 20 (seconds) and window.renderAt(t) that draws the exact frame for time t deterministically (same t = same frame). I will call renderAt for every frame myself.
+- Text labels can be HTML overlays positioned by projecting 3D points.
+Make it look as impressive, polished and satisfying as possible. Output only the complete HTML file.

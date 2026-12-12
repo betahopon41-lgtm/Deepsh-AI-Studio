@@ -76,6 +76,7 @@ fun ChatDrawer(
     onPlans: () -> Unit = {},
     onMemory: () -> Unit = {},
     onBrowser: () -> Unit = {},
+    onStudio: () -> Unit = {},
     onTeach: () -> Unit = {},
     onCalls: () -> Unit = {},
     onScreens: () -> Unit = {},
@@ -142,7 +143,7 @@ fun ChatDrawer(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             MikaLogo(32.dp, corner = 9.dp)
-            Text("Mika", Modifier.weight(1f), style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink)
+            Text("Deepsh AI Studio", Modifier.weight(1f), style = MikaType.Title.copy(fontWeight = WordmarkWeight), color = c.ink)
             // 新对话放在标题右边;搜索、多选、归档时收起
             if (!searchActive && !selecting && !archivedView) NewConversationButton(onNew)
             // 多选从长按菜单进;进去以后这里换成「取消」,返回键同样能退出
@@ -151,6 +152,9 @@ fun ChatDrawer(
         if (!searchActive && !selecting && !archivedView) {
             // 三项主要能力常驻在顶上;其余功能在设置里
             DrawerShortcuts(onBrowser, onTeach, onCalls, Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+            Column(Modifier.padding(horizontal = 12.dp)) {
+                NavEntry(MikaIcons.Spark, "Deepsh Studio", onClick = onStudio)
+            }
             if (permanent) onShowScreen?.let {
                 Column(Modifier.padding(horizontal = 12.dp)) { NavEntry(MikaIcons.Screens, stringResource(R.string.screens_preview), onClick = it) }
             }

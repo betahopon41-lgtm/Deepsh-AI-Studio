@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Explainer Local Preview &amp; QA Scrubber</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0f1115;
+      color: #eef2f7;
+      display: grid;
+      grid-template-columns: minmax(320px, 420px) 1fr;
+      min-height: 100vh;
+    }
+    @media (max-width: 900px) {
+      body { grid-template-columns: 1fr; }
+    }
+    aside {
+      padding: 16px;
+      border-right: 1px solid #232834;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      background: #151922;
+    }
+    h1 { font-size: 16px; margin: 0; }
+    p.sub { margin: 0; font-size: 12px; color: #9aa4b5; line-height: 1.4; }
+    textarea {
+      width: 100%;
+      min-height: 180px;
+      background: #0d1017;
+      color: #dbe4f0;
+      border: 1px solid #2b3242;
+      border-radius: 8px;
+      padding: 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 11px;
+      resize: vertical;
+    }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    button, label.file-btn {
+      background: #2563eb;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.sec, label.file-btn {
+      background: #252c3b;
+      color: #e2e8f0;
+      border: 1px solid #364055;
+    }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    input[type="file"] { display: none; }
+    input[type="range"] { width: 100%; }
+    .status {
+      font-size: 12px;
+      padding: 10px;
+      border-radius: 8px;
+      background: #0d1017;
+      border: 1px solid #262d3d;
+      color: #b7c2d4;
+      white-space: pre-wrap;
+    }
+    main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      background: #090b0f;
+    }
+    .stage-wrap {
+      position: relative;
+      width: min(100%, 405px);
+      aspect-ratio: 9 / 16;
+      background: #1a1f29;
+      border: 1px solid #2d3548;
+      border-radius: 12px;
+      overflow: hidden;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.55);
+    }
+    iframe#stage {
+      width: 1080px;
+      height: 1920px;
+      border: 0;
+      transform-origin: top left;
+      background: #fff;
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <h1>3D Explainer Local Preview &amp; QA</h1>
+    <p class="sub">
+      Test deterministic <code>window.DURATION</code> &amp; <code>window.renderAt(t)</code>
+      across keyframes before building your Prompt 2 fix list or exporting MP4.
+    </p>
+
+    <div class="row">
+      <label class="file-btn">
+        Load .html File
+        <input id="fileInput" type="file" accept=".html,text/html" />
+      </label>
+      <button id="loadBtn">Load Pasted HTML</button>
+    </div>
+
+    <textarea id="codeInput" placeholder="<!DOCTYPE html> ... paste generated animation HTML here"></textarea>
+
+    <div class="row">
+      <button id="playBtn" disabled>Play</button>
+      <button id="resetBtn" class="sec" disabled>t = 0</button>
+      <span id="timeLabel" style="font-size:12px;font-variant-numeric:tabular-nums;">0.00s / --</span>
+    </div>
+
+    <input id="scrubber" type="range" min="0" max="20" step="0.033" value="0" disabled />
+
+    <div class="row">
+      <button class="sec jump" data-pct="0" disabled>0%</button>
+      <button class="sec jump" data-pct="0.25" disabled>25%</button>
+      <button class="sec jump" data-pct="0.5" disabled>50%</button>
+      <button class="sec jump" data-pct="0.75" disabled>75%</button>
+      <button class="sec jump" data-pct="1" disabled>100%</button>
+    </div>
+
+    <div id="status" class="status">Waiting for HTML file or pasted code.</div>
+  </aside>
+
+  <main>
+    <div id="stageWrap" class="stage-wrap">
+      <iframe id="stage" title="Animation Stage"></iframe>
+    </div>
+  </main>
+
+  <script>
+    const fileInput = document.getElementById('fileInput');
+    const codeInput = document.getElementById('codeInput');
+    const loadBtn = document.getElementById('loadBtn');
+    const playBtn = document.getElementById('playBtn');
+    const resetBtn = document.getElementById('resetBtn');
+    const scrubber = document.getElementById('scrubber');
+    const timeLabel = document.getElementById('timeLabel');
+    const statusEl = document.getElementById('status');
+    const stageWrap = document.getElementById('stageWrap');
+    const stage = document.getElementById('stage');
+    const jumpBtns = Array.from(document.querySelectorAll('.jump'));
+
+    let duration = 20;
+    let currentT = 0;
+    let playing = false;
+    let rafId = null;
+    let lastTs = 0;
+    let blobUrl = null;
+
+    function fitStage() {
+      const w = stageWrap.clientWidth;
+      stage.style.transform = `scale(${w / 1080})`;
+    }
+    window.addEventListener('resize', fitStage);
+    fitStage();
+
+    function setControlsEnabled(enabled) {
+      playBtn.disabled = !enabled;
+      resetBtn.disabled = !enabled;
+      scrubber.disabled = !enabled;
+      jumpBtns.forEach(b => b.disabled = !enabled);
+    }
+
+    function renderFrame(t) {
+      const win = stage.contentWindow;
+      if (!win || typeof win.renderAt !== 'function') return;
+      currentT = Math.max(0, Math.min(duration, t));
+      scrubber.value = currentT;
+      timeLabel.textContent = `${currentT.toFixed(2)}s / ${duration.toFixed(2)}s`;
+      try {
+        win.renderAt(currentT);
+      } catch (err) {
+        playing = false;
+        playBtn.textContent = 'Play';
+        statusEl.textContent = `renderAt(${currentT.toFixed(2)}) error: ${err.message}`;
+      }
+    }
+
+    function loop(ts) {
+      if (!playing) return;
+      if (!lastTs) lastTs = ts;
+      const dt = (ts - lastTs) / 1000;
+      lastTs = ts;
+      let nextT = currentT + dt;
+      if (nextT > duration) nextT = 0;
+      renderFrame(nextT);
+      rafId = requestAnimationFrame(loop);
+    }
+
+    function loadHtml(htmlText) {
+      playing = false;
+      playBtn.textContent = 'Play';
+      if (rafId) cancelAnimationFrame(rafId);
+      setControlsEnabled(false);
+
+      if (!htmlText.trim()) {
+        statusEl.textContent = 'Paste or load a valid HTML file first.';
+        return;
+      }
+
+      if (blobUrl) URL.revokeObjectURL(blobUrl);
+      blobUrl = URL.createObjectURL(new Blob([htmlText], { type: 'text/html' }));
+      statusEl.textContent = 'Loading animation & Three.js module...';
+
+      stage.onload = () => {
+        let attempts = 0;
+        const poll = setInterval(() => {
+          attempts++;
+          const win = stage.contentWindow;
+          if (win && typeof win.renderAt === 'function' && typeof win.DURATION === 'number') {
+            clearInterval(poll);
+            duration = win.DURATION;
+            scrubber.max = String(duration);
+            setControlsEnabled(true);
+            renderFrame(0);
+            statusEl.textContent = `Ready! Detected window.DURATION = ${duration}s and window.renderAt(t).`;
+          } else if (attempts > 80) {
+            clearInterval(poll);
+            statusEl.textContent = 'Contract check failed: window.DURATION or window.renderAt(t) was not defined within 8s.';
+          }
+        }, 100);
+      };
+      stage.src = blobUrl;
+    }
+
+    fileInput.addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      const txt = await f.text();
+      codeInput.value = txt;
+      loadHtml(txt);
+    });
+
+    loadBtn.addEventListener('click', () => loadHtml(codeInput.value));
+
+    playBtn.addEventListener('click', () => {
+      playing = !playing;
+      playBtn.textContent = playing ? 'Pause' : 'Play';
+      lastTs = 0;
+      if (playing) rafId = requestAnimationFrame(loop);
+    });
+
+    resetBtn.addEventListener('click', () => {
+      playing = false;
+      playBtn.textContent = 'Play';
+      renderFrame(0);
+    });
+
+    scrubber.addEventListener('input', () => {
+      playing = false;
+      playBtn.textContent = 'Play';
+      renderFrame(parseFloat(scrubber.value));
+    });
+
+    jumpBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        playing = false;
+        playBtn.textContent = 'Play';
+        const pct = parseFloat(btn.dataset.pct);
+        renderFrame(duration * pct);
+      });
+    });
+  </script>
+</body>
+</html>
